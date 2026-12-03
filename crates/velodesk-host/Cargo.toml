@@ -1,0 +1,23 @@
+[package]
+name = "velodesk-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+clap.workspace = true
+futures-util.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+velodesk-core.workspace = true
+velodesk-proto.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-service = "0.7"

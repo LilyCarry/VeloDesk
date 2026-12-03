@@ -1,0 +1,39 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/velodesk-proto",
+    "crates/velodesk-core",
+    "crates/velodesk-host",
+    "crates/velodesk-relay",
+    "crates/velodesk-native",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["VeloDesk Contributors"]
+
+[workspace.dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+bytes = "1"
+clap = { version = "4", features = ["derive"] }
+dirs = "6"
+futures-util = "0.3"
+jpeg-encoder = "0.6"
+libc = "0.2"
+portable-pty = "0.9"
+rand = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-tungstenite = "0.26"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+velodesk-proto = { path = "crates/velodesk-proto" }
+velodesk-core = { path = "crates/velodesk-core" }
+velodesk-host = { path = "crates/velodesk-host" }

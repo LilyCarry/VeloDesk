@@ -1,0 +1,20 @@
+@import "tailwindcss";
+@source "../../../packages/client-core/src";
+@import "@velodesk/client-core/theme/tokens.css";
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background-color: var(--uu-bg);
+    color: var(--uu-text);
+    font-family: "Inter", "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+}

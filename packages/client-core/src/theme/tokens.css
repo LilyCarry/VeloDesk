@@ -1,0 +1,79 @@
+:root {
+  --uu-bg: #0b0e14;
+  --uu-surface: #0e131d;
+  --uu-card-top: rgba(22, 29, 41, 0.92);
+  --uu-card-bottom: rgba(16, 21, 31, 0.96);
+  --uu-glass-bg: rgba(15, 20, 29, 0.84);
+  --uu-border: rgba(255, 255, 255, 0.08);
+  --uu-accent: #00d4b8;
+  --uu-accent-end: #18b8ff;
+  --uu-text: #edf2f7;
+  --uu-text-muted: #94a3b8;
+  --uu-danger: #f43f5e;
+  --uu-warning: #fbbf24;
+  color-scheme: dark;
+}
+
+.uu-glass {
+  background: var(--uu-glass-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--uu-border);
+}
+
+.uu-card {
+  background: linear-gradient(180deg, var(--uu-card-top) 0%, var(--uu-card-bottom) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.uu-btn-primary {
+  background: linear-gradient(135deg, var(--uu-accent) 0%, var(--uu-accent-end) 100%);
+  color: #06131a;
+  font-weight: 600;
+}
+
+.uu-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.uu-accent-glow {
+  box-shadow: 0 0 18px rgba(0, 212, 184, 0.25);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.velodesk-touch-none {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.velodesk-xterm-host .xterm {
+  height: 100%;
+  padding: 6px 8px;
+}
+
+.velodesk-xterm-host .xterm-viewport {
+  overflow-y: auto !important;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 212, 184, 0.45);
+}

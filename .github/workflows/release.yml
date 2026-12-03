@@ -1,0 +1,159 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Windows release binaries
+        run: cargo build --release -p velodesk-native -p velodesk-host -p velodesk-relay
+
+      - name: Stage Windows release artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-release | Out-Null
+          Copy-Item target\release\velodesk-native.exe dist-release\velodesk-native-windows-x64.exe
+          Copy-Item target\release\velodesk-host.exe dist-release\velodesk-host-windows-x64.exe
+          Copy-Item target\release\velodesk-relay.exe dist-release\velodesk-relay-windows-x64.exe
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: velodesk-windows-x64
+          path: dist-release/*
+
+  build-ubuntu:
+    name: Build Ubuntu x64
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            pkg-config \
+            libssl-dev \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libx11-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libxkbcommon-dev \
+            libgl1-mesa-dev \
+            libegl1-mesa-dev \
+            libwayland-dev
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Linux release binaries
+        run: cargo build --release -p velodesk-native -p velodesk-host -p velodesk-relay
+
+      - name: Package Linux tar.gz
+        run: |
+          mkdir -p dist-release
+          tar -czf dist-release/velodesk-linux-x64.tar.gz -C target/release velodesk-native velodesk-host velodesk-relay
+
+      - name: Upload Ubuntu artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: velodesk-linux-x64
+          path: dist-release/velodesk-linux-x64.tar.gz
+
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install frontend dependencies and build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir apps/desktop build
+
+      - name: Sync frontend assets into Android project
+        run: |
+          rm -rf apps/android/app/src/main/assets/www
+          mkdir -p apps/android/app/src/main/assets/www
+          cp -r apps/desktop/dist/* apps/android/app/src/main/assets/www/
+
+      - name: Build Android APK
+        working-directory: apps/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Stage Android APK
+        run: |
+          mkdir -p dist-release
+          cp apps/android/app/build/outputs/apk/debug/app-debug.apk dist-release/VeloDesk-android.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: velodesk-android
+          path: dist-release/VeloDesk-android.apk
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-ubuntu, build-android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
