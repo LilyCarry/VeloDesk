@@ -89,12 +89,13 @@ if ($null -ne $ffmpegCmd -and (Test-Path $ffmpegCmd.Source)) {
 
 $binPath = "`"$installedExe`" --service --config-dir `"$ConfigDir`" --port $Port"
 Write-Host "[install-service] Creating LocalSystem Session-0/1 service $serviceName..."
-& sc.exe create $serviceName binPath= $binPath start= auto obj= LocalSystem DisplayName= "VeloDesk Remote Host Service"
-if ($LASTEXITCODE -ne 0) {
-    throw "sc.exe create failed with exit code $LASTEXITCODE"
-}
+New-Service `
+    -Name $serviceName `
+    -BinaryPathName $binPath `
+    -DisplayName "VeloDesk Remote Host Service" `
+    -Description "VeloDesk remote control host service (Session-0 watchdog spawns Session-1 SYSTEM worker for UAC/Admin/Winlogon capture & input)" `
+    -StartupType Automatic | Out-Null
 
-& sc.exe description $serviceName "VeloDesk remote control host service (Session-0 watchdog spawns Session-1 SYSTEM worker for UAC/Admin/Winlogon capture & input)" | Out-Null
 & sc.exe failure $serviceName reset= 86400 actions= restart/3000/restart/5000/restart/10000 | Out-Null
 
 $fwRuleName = "VeloDesk Host TCP $Port"
