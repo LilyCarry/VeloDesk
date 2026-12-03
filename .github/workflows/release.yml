@@ -126,16 +126,70 @@ jobs:
           mkdir -p apps/android/app/src/main/assets/www
           cp -r apps/desktop/dist/* apps/android/app/src/main/assets/www/
 
+      - name: Resolve release version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          else
+            VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+            if [[ -z "$VERSION" ]]; then
+              VERSION="0.2.0"
+            fi
+          fi
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Decode Android release keystore
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEY_PASSWORD" ]]; then
+            KEYSTORE_FILE="${RUNNER_TEMP}/velodesk-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_FILE"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "path=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "::error::Missing Android signing secrets. Required: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD."
+            exit 1
+          else
+            echo "::warning::Android signing secrets not configured; falling back to unsigned/debug APK for workflow_dispatch."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "path=" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build Android APK
         working-directory: apps/android
+        env:
+          VELODESK_VERSION_NAME: ${{ steps.version.outputs.name }}
+          VELODESK_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          VELODESK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VELODESK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          VELODESK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          if [[ "${{ steps.keystore.outputs.signed }}" == "true" ]]; then
+            ./gradlew assembleRelease --no-daemon
+            "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          else
+            ./gradlew assembleDebug --no-daemon
+          fi
 
       - name: Stage Android APK
         run: |
           mkdir -p dist-release
-          cp apps/android/app/build/outputs/apk/debug/app-debug.apk dist-release/VeloDesk-android.apk
+          if [[ "${{ steps.keystore.outputs.signed }}" == "true" ]]; then
+            cp apps/android/app/build/outputs/apk/release/app-release.apk dist-release/VeloDesk-android.apk
+          else
+            cp apps/android/app/build/outputs/apk/debug/app-debug.apk dist-release/VeloDesk-android.apk
+          fi
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/velodesk-release.jks"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4

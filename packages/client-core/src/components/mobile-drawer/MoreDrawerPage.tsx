@@ -36,10 +36,10 @@ export const MoreDrawerPage: React.FC<MoreDrawerPageProps> = ({
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-1 flex-col">
       <DrawerHeader title="更多" onBack={onBack} />
 
-      <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3.5 text-xs">
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 py-3.5 pb-6 text-xs">
         {/* 网络状态 (实时 X ms) */}
         <div className="overflow-hidden rounded-2xl bg-[#32353B]">
           <button

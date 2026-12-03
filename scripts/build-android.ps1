@@ -51,15 +51,25 @@ try {
     Pop-Location
 }
 
-$apkRel = if ($Release) {
-    "app\build\outputs\apk\release\app-release-unsigned.apk"
+if ($Release) {
+    $signedApk = Join-Path $androidDir "app\build\outputs\apk\release\app-release.apk"
+    $unsignedApk = Join-Path $androidDir "app\build\outputs\apk\release\app-release-unsigned.apk"
+    if (Test-Path $signedApk) {
+        $apkPath = $signedApk
+        $signStatus = "signed release"
+    } elseif (Test-Path $unsignedApk) {
+        $apkPath = $unsignedApk
+        $signStatus = "unsigned release"
+    } else {
+        throw "Expected release APK not found at $signedApk or $unsignedApk"
+    }
 } else {
-    "app\build\outputs\apk\debug\app-debug.apk"
-}
-$apkPath = Join-Path $androidDir $apkRel
-if (-not (Test-Path $apkPath)) {
-    throw "Expected APK not found at $apkPath"
+    $apkPath = Join-Path $androidDir "app\build\outputs\apk\debug\app-debug.apk"
+    if (-not (Test-Path $apkPath)) {
+        throw "Expected APK not found at $apkPath"
+    }
+    $signStatus = "debug"
 }
 
 $size = (Get-Item $apkPath).Length
-Write-Host "[build-android] Built APK: $apkPath ($size bytes)"
+Write-Host "[build-android] Built $signStatus APK: $apkPath ($size bytes)"

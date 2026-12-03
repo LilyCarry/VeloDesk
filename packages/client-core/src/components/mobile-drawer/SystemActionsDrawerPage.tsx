@@ -31,10 +31,10 @@ export const SystemActionsDrawerPage: React.FC<SystemActionsDrawerPageProps> = (
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-1 flex-col">
       <DrawerHeader title="系统快捷操作" onBack={onBack} />
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3.5 pb-6">
         {/* Merged Card: 锁定桌面 / 重启电脑 / 关机 (Ref 154) */}
         <div className="overflow-hidden rounded-2xl bg-[#32353B]">
           {/* 锁定桌面 */}

@@ -13,10 +13,10 @@ export const SecurityDrawerPage: React.FC<SecurityDrawerPageProps> = ({
   onBack,
 }) => {
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-1 flex-col">
       <DrawerHeader title="安全" onBack={onBack} />
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3.5 pb-6">
         {/* Auto-unlock */}
         <div className="rounded-2xl bg-[#32353B] p-4">
           <div className="flex items-center justify-between gap-3">

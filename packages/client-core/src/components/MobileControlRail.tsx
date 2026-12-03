@@ -265,7 +265,7 @@ export const MobileControlRail: React.FC<MobileControlRailProps> = ({
           <aside
             onTouchStart={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
-            className="fixed top-0 right-14 bottom-0 z-40 flex w-[328px] max-w-[calc(100vw-56px)] flex-col border-l border-white/10 bg-[#222428]/95 text-white shadow-2xl backdrop-blur-md select-none"
+            className="fixed top-0 right-14 bottom-0 z-40 flex w-[328px] max-w-[calc(100vw-56px)] flex-col overflow-hidden border-l border-white/10 bg-[#222428]/95 text-white shadow-2xl backdrop-blur-md select-none"
           >
             {drawerPage === "main" ? (
               <MainDrawerPage

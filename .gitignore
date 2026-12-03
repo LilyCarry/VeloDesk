@@ -11,6 +11,9 @@
 /apps/android/local.properties
 /apps/android/app/src/main/assets/www
 *.apk
+*.jks
+*.keystore
+apps/android/keystore.properties
 *.log
 *.tmp
 *.pem
