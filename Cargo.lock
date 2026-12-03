@@ -5614,7 +5614,7 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "velodesk-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "bytes",
@@ -5635,7 +5635,7 @@ dependencies = [
 
 [[package]]
 name = "velodesk-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -5652,7 +5652,7 @@ dependencies = [
 
 [[package]]
 name = "velodesk-host"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -5672,7 +5672,7 @@ dependencies = [
 
 [[package]]
 name = "velodesk-native"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -5696,7 +5696,7 @@ dependencies = [
 
 [[package]]
 name = "velodesk-proto"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "serde",
@@ -5706,7 +5706,7 @@ dependencies = [
 
 [[package]]
 name = "velodesk-relay"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "axum",
