@@ -17,6 +17,7 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
+use velodesk_core::config::load_host_config;
 use velodesk_host::{start_host_server, HostOptions, HostRuntime};
 
 #[derive(Debug, Parser)]
@@ -63,8 +64,21 @@ fn main() -> eframe::Result<()> {
     let host_bound_shared: Arc<Mutex<Option<Result<SocketAddr, String>>>> =
         Arc::new(Mutex::new(None));
     let mut initial_host_error: Option<String> = None;
+    let target_port = cli
+        .port
+        .or_else(|| load_host_config().ok().map(|c| c.listen_port))
+        .unwrap_or(19770);
+
+    let initial_external_service = if cli.no_host {
+        None
+    } else {
+        rt.block_on(probe::probe_local_host_service(target_port))
+    };
 
     let host = if cli.no_host {
+        None
+    } else if initial_external_service.is_some() {
+        info!("detected external VeloDeskHost service listening on port {target_port}; skipping embedded host");
         None
     } else {
         match HostRuntime::new(HostOptions {
@@ -109,6 +123,7 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
 
+    let external_service_enabled = !cli.no_host;
     eframe::run_native(
         "VeloDesk Native",
         native_options,
@@ -119,6 +134,9 @@ fn main() -> eframe::Result<()> {
                 host,
                 host_bound_shared,
                 initial_host_error,
+                initial_external_service,
+                target_port,
+                external_service_enabled,
             )))
         }),
     )

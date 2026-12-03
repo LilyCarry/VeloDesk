@@ -1,7 +1,7 @@
 use crate::decoder::has_ffmpeg;
 use crate::fonts::install_cjk_fonts;
 use crate::net::{spawn_remote_connection, NetEvent};
-use crate::probe::{probe_device, DeviceProbeState};
+use crate::probe::{probe_device, probe_local_host_service, DeviceProbeState};
 use crate::registry::HudActionId;
 use crate::theme;
 use crate::updater::{
@@ -53,6 +53,13 @@ pub struct VeloDeskApp {
     pub host_bound_addr: Option<SocketAddr>,
     pub host_bound_shared: Arc<Mutex<Option<Result<SocketAddr, String>>>>,
     pub host_error: Option<String>,
+    pub external_service_snapshot: Option<HostStatusSnapshot>,
+    pub external_service_port: u16,
+    pub external_service_enabled: bool,
+    svc_tx: std_mpsc::Sender<Option<HostStatusSnapshot>>,
+    svc_rx: std_mpsc::Receiver<Option<HostStatusSnapshot>>,
+    svc_probe_in_flight: bool,
+    last_svc_probe_at: Option<Instant>,
 
     pub current_tab: MainTab,
     pub applied_dark_theme: bool,
@@ -102,6 +109,9 @@ impl VeloDeskApp {
         host: Option<Arc<HostRuntime>>,
         host_bound_shared: Arc<Mutex<Option<Result<SocketAddr, String>>>>,
         initial_host_error: Option<String>,
+        initial_external_service: Option<HostStatusSnapshot>,
+        external_service_port: u16,
+        external_service_enabled: bool,
     ) -> Self {
         install_cjk_fonts(&cc.egui_ctx);
         theme::apply_light_theme(&cc.egui_ctx);
@@ -115,6 +125,7 @@ impl VeloDeskApp {
         };
         let (probe_tx, probe_rx) = std_mpsc::channel();
         let (update_tx, update_rx) = std_mpsc::channel();
+        let (svc_tx, svc_rx) = std_mpsc::channel();
 
         let mut app = Self {
             rt,
@@ -122,6 +133,13 @@ impl VeloDeskApp {
             host_bound_addr: None,
             host_bound_shared,
             host_error: initial_host_error,
+            external_service_snapshot: initial_external_service,
+            external_service_port,
+            external_service_enabled,
+            svc_tx,
+            svc_rx,
+            svc_probe_in_flight: false,
+            last_svc_probe_at: Some(Instant::now()),
             current_tab: MainTab::Home,
             applied_dark_theme: false,
             quick_addr: "127.0.0.1:19770".to_string(),
@@ -153,7 +171,14 @@ impl VeloDeskApp {
     }
 
     pub fn host_snapshot(&self) -> Option<HostStatusSnapshot> {
-        self.host.as_ref().map(|h| h.status())
+        self.host
+            .as_ref()
+            .map(|h| h.status())
+            .or_else(|| self.external_service_snapshot.clone())
+    }
+
+    pub fn is_external_service_host(&self) -> bool {
+        self.host.is_none() && self.external_service_snapshot.is_some()
     }
 
     pub fn notify(&mut self, msg: impl Into<String>) {
@@ -397,6 +422,32 @@ impl VeloDeskApp {
                     }
                 }
             }
+        }
+    }
+
+    fn poll_external_service(&mut self, ctx: &egui::Context) {
+        if self.host.is_some() || !self.external_service_enabled {
+            return;
+        }
+        while let Ok(snap) = self.svc_rx.try_recv() {
+            self.svc_probe_in_flight = false;
+            self.external_service_snapshot = snap;
+        }
+        let due = self
+            .last_svc_probe_at
+            .map(|t| t.elapsed() >= Duration::from_secs(5))
+            .unwrap_or(true);
+        if due && !self.svc_probe_in_flight {
+            self.svc_probe_in_flight = true;
+            self.last_svc_probe_at = Some(Instant::now());
+            let port = self.external_service_port;
+            let tx = self.svc_tx.clone();
+            let ctx_c = ctx.clone();
+            self.rt.spawn(async move {
+                let snap = probe_local_host_service(port).await;
+                let _ = tx.send(snap);
+                ctx_c.request_repaint();
+            });
         }
     }
 
@@ -655,6 +706,7 @@ impl VeloDeskApp {
 impl eframe::App for VeloDeskApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_host_bind_result();
+        self.poll_external_service(ctx);
         self.poll_session_events();
         self.poll_probe_events();
         self.poll_update_events();
@@ -738,12 +790,16 @@ impl eframe::App for VeloDeskApp {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let host_badge = if let Some(addr) = self.host_bound_addr {
                                 format!("本机被控在线 :{}", addr.port())
+                            } else if let Some(ref svc) = self.external_service_snapshot {
+                                format!("系统服务在线 :{}", svc.listen_port)
                             } else if self.host.is_none() {
                                 "纯主控模式".to_string()
                             } else {
                                 "被控端口待命".to_string()
                             };
-                            let dot = if self.host_bound_addr.is_some() {
+                            let dot = if self.host_bound_addr.is_some()
+                                || self.external_service_snapshot.is_some()
+                            {
                                 theme::STATUS_ONLINE
                             } else {
                                 theme::STATUS_AMBER

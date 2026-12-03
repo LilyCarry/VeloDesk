@@ -5668,6 +5668,7 @@ dependencies = [
  "velodesk-core",
  "velodesk-proto",
  "windows-service",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

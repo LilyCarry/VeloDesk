@@ -25,11 +25,22 @@ if ($null -ne $svc) {
     Write-Host "[uninstall-service] Service $serviceName is not installed."
 }
 
-$fwRuleName = "VeloDesk Host TCP $Port"
-$existingRule = Get-NetFirewallRule -DisplayName $fwRuleName -ErrorAction SilentlyContinue
-if ($null -ne $existingRule) {
-    Remove-NetFirewallRule -DisplayName $fwRuleName -ErrorAction SilentlyContinue
-    Write-Host "[uninstall-service] Removed firewall rule '$fwRuleName'."
+# Ensure any Session-1 SYSTEM worker spawned from $InstallDir is also stopped.
+$installedExe = Join-Path $InstallDir "velodesk-host.exe"
+$leftovers = Get-Process -Name "velodesk-host" -ErrorAction SilentlyContinue | Where-Object {
+    $_.Path -eq $installedExe
+}
+foreach ($proc in $leftovers) {
+    Write-Host "[uninstall-service] Stopping leftover worker PID $($proc.Id)..."
+    Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+}
+
+foreach ($ruleName in @("VeloDesk Host TCP $Port", "VeloDesk Host Program")) {
+    $existingRule = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
+    if ($null -ne $existingRule) {
+        Remove-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
+        Write-Host "[uninstall-service] Removed firewall rule '$ruleName'."
+    }
 }
 
 if ($RemoveFiles -and (Test-Path $InstallDir)) {

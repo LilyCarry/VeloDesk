@@ -25,9 +25,52 @@ pub struct EncodedFrame {
 }
 
 static PROBED_ENCODERS: OnceLock<Vec<String>> = OnceLock::new();
+static FFMPEG_BIN: OnceLock<std::ffi::OsString> = OnceLock::new();
+
+fn resolve_ffmpeg_bin() -> &'static std::ffi::OsStr {
+    FFMPEG_BIN
+        .get_or_init(|| {
+            if let Ok(env_path) = std::env::var("VELODESK_FFMPEG") {
+                let trimmed = env_path.trim();
+                if !trimmed.is_empty() && std::path::Path::new(trimmed).is_file() {
+                    return std::ffi::OsString::from(trimmed);
+                }
+            }
+
+            if let Ok(exe_path) = std::env::current_exe() {
+                if let Some(dir) = exe_path.parent() {
+                    let bin_name = if cfg!(windows) {
+                        "ffmpeg.exe"
+                    } else {
+                        "ffmpeg"
+                    };
+                    let sibling = dir.join(bin_name);
+                    if sibling.is_file() {
+                        return sibling.into_os_string();
+                    }
+                }
+            }
+
+            #[cfg(windows)]
+            {
+                for candidate in [
+                    r"C:\Program Files\VeloDesk\ffmpeg.exe",
+                    r"C:\ProgramData\VeloDesk\ffmpeg.exe",
+                ] {
+                    let p = std::path::Path::new(candidate);
+                    if p.is_file() {
+                        return p.as_os_str().to_os_string();
+                    }
+                }
+            }
+
+            std::ffi::OsString::from("ffmpeg")
+        })
+        .as_os_str()
+}
 
 fn new_ffmpeg_cmd() -> Command {
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = Command::new(resolve_ffmpeg_bin());
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
     cmd

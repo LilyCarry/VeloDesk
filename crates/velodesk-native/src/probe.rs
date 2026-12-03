@@ -47,6 +47,22 @@ pub async fn probe_device(dev: &SavedDevice) -> DeviceProbeState {
     DeviceProbeState::Offline
 }
 
+pub async fn probe_local_host_service(port: u16) -> Option<HostStatusSnapshot> {
+    let connect_addr = format!("127.0.0.1:{port}");
+    let body = timeout(Duration::from_millis(450), async move {
+        let mut stream = TcpStream::connect(&connect_addr).await.ok()?;
+        let req = format!(
+            "GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+        );
+        stream.write_all(req.as_bytes()).await.ok()?;
+        stream.flush().await.ok()?;
+        read_http_response(&mut stream).await
+    })
+    .await
+    .ok()??;
+    serde_json::from_slice::<HostStatusSnapshot>(&body).ok()
+}
+
 async fn probe_direct(raw_addr: &str) -> DeviceProbeState {
     let Some((body, rtt_ms)) = http_get(raw_addr, DEFAULT_HOST_PORT, "/health").await else {
         return DeviceProbeState::Offline;

@@ -290,7 +290,24 @@ export const MobileViewport: React.FC<MobileViewportProps> = ({
   };
 
   useEffect(() => {
-    return () => clearLongPress();
+    const resetGesture = () => {
+      clearLongPress();
+      gestureRef.current.mode = "idle";
+      gestureRef.current.moved = false;
+      gestureRef.current.longPressFired = false;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        resetGesture();
+      }
+    };
+    window.addEventListener("blur", resetGesture);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("blur", resetGesture);
+      document.removeEventListener("visibilitychange", onVisibility);
+      resetGesture();
+    };
   }, []);
 
   const handleTouchStart = (e: React.TouchEvent) => {

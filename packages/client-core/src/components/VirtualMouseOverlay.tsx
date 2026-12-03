@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpDown, Move } from "lucide-react";
 
 export interface VirtualMouseOverlayProps {
@@ -65,9 +65,10 @@ export const VirtualMouseOverlay: React.FC<VirtualMouseOverlayProps> = ({
     st.tapReleaseTimers.push(timer);
   };
 
-  // Cleanup any held buttons/timers on unmount or viewOnly toggle
-  useEffect(() => {
-    if (!viewOnly) return;
+  const onMouseButtonRef = useRef(onMouseButton);
+  onMouseButtonRef.current = onMouseButton;
+
+  const resetAllTouches = useCallback(() => {
     const st = stateRef.current;
     if (st.leftTimer !== null) {
       clearTimeout(st.leftTimer);
@@ -82,32 +83,49 @@ export const VirtualMouseOverlay: React.FC<VirtualMouseOverlayProps> = ({
     }
     st.tapReleaseTimers = [];
     if (st.leftDownSent) {
-      onMouseButton("left", false);
+      onMouseButtonRef.current("left", false);
       st.leftDownSent = false;
     }
     if (st.rightDownSent) {
-      onMouseButton("right", false);
+      onMouseButtonRef.current("right", false);
       st.rightDownSent = false;
     }
+    if (st.middleTouchId !== null) {
+      onMouseButtonRef.current("middle", false);
+    }
+    st.leftTouchId = null;
+    st.rightTouchId = null;
+    st.middleTouchId = null;
+    st.gripTouchId = null;
     st.dualScroll = false;
     setLeftPressed(false);
     setRightPressed(false);
     setMiddlePressed(false);
     setGripActive(false);
     setDualScrollActive(false);
-  }, [viewOnly, onMouseButton]);
+  }, []);
+
+  // Cleanup any held buttons/timers on unmount, blur, backgrounding, or viewOnly toggle
+  useEffect(() => {
+    if (!viewOnly) return;
+    resetAllTouches();
+  }, [viewOnly, resetAllTouches]);
 
   useEffect(() => {
-    const st = stateRef.current;
-    return () => {
-      if (st.leftTimer !== null) clearTimeout(st.leftTimer);
-      if (st.rightTimer !== null) clearTimeout(st.rightTimer);
-      for (const tid of st.tapReleaseTimers) {
-        clearTimeout(tid);
+    const onBlur = () => resetAllTouches();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        resetAllTouches();
       }
-      st.tapReleaseTimers = [];
     };
-  }, []);
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onVisibility);
+      resetAllTouches();
+    };
+  }, [resetAllTouches]);
 
   const enterDualScroll = (leftY: number, rightY: number) => {
     const st = stateRef.current;
@@ -147,8 +165,23 @@ export const VirtualMouseOverlay: React.FC<VirtualMouseOverlayProps> = ({
     setLeftPressed(true);
 
     if (st.rightTouchId !== null) {
-      enterDualScroll(t.clientY, st.dualLastRightY || t.clientY);
-      return;
+      const rightStillActive = Array.from(e.touches).some(
+        (c) => c.identifier === st.rightTouchId,
+      );
+      if (rightStillActive) {
+        enterDualScroll(t.clientY, st.dualLastRightY || t.clientY);
+        return;
+      }
+      if (st.rightTimer !== null) {
+        clearTimeout(st.rightTimer);
+        st.rightTimer = null;
+      }
+      if (st.rightDownSent) {
+        onMouseButton("right", false);
+        st.rightDownSent = false;
+      }
+      st.rightTouchId = null;
+      setRightPressed(false);
     }
 
     st.leftTimer = window.setTimeout(() => {
@@ -223,6 +256,9 @@ export const VirtualMouseOverlay: React.FC<VirtualMouseOverlayProps> = ({
       st.dualScroll = false;
       setDualScrollActive(false);
     }
+    if (e.touches.length === 0) {
+      resetAllTouches();
+    }
   };
 
   // --- RIGHT ZONE TOUCH HANDLERS ---
@@ -239,8 +275,23 @@ export const VirtualMouseOverlay: React.FC<VirtualMouseOverlayProps> = ({
     setRightPressed(true);
 
     if (st.leftTouchId !== null) {
-      enterDualScroll(st.dualLastLeftY || t.clientY, t.clientY);
-      return;
+      const leftStillActive = Array.from(e.touches).some(
+        (c) => c.identifier === st.leftTouchId,
+      );
+      if (leftStillActive) {
+        enterDualScroll(st.dualLastLeftY || t.clientY, t.clientY);
+        return;
+      }
+      if (st.leftTimer !== null) {
+        clearTimeout(st.leftTimer);
+        st.leftTimer = null;
+      }
+      if (st.leftDownSent) {
+        onMouseButton("left", false);
+        st.leftDownSent = false;
+      }
+      st.leftTouchId = null;
+      setLeftPressed(false);
     }
 
     st.rightTimer = window.setTimeout(() => {
@@ -314,6 +365,9 @@ export const VirtualMouseOverlay: React.FC<VirtualMouseOverlayProps> = ({
       st.dualScroll = false;
       setDualScrollActive(false);
     }
+    if (e.touches.length === 0) {
+      resetAllTouches();
+    }
   };
 
   // --- MIDDLE BUTTON TOUCH HANDLERS ---
@@ -358,6 +412,9 @@ export const VirtualMouseOverlay: React.FC<VirtualMouseOverlayProps> = ({
     if (!viewOnly) {
       onMouseButton("middle", false);
     }
+    if (e.touches.length === 0) {
+      resetAllTouches();
+    }
   };
 
   // --- BOTTOM GRIP ZONE TOUCH HANDLERS (MOVES CURSOR + MOUSE BODY TOGETHER) ---
@@ -396,6 +453,9 @@ export const VirtualMouseOverlay: React.FC<VirtualMouseOverlayProps> = ({
     if (!ended) return;
     st.gripTouchId = null;
     setGripActive(false);
+    if (e.touches.length === 0) {
+      resetAllTouches();
+    }
   };
 
   // --- POINTER FALLBACK FOR NON-TOUCH DESKTOP PREVIEW (?platform=android) ---
